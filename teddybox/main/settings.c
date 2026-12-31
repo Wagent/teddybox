@@ -48,6 +48,7 @@ static settings_t settings = {
     .claim = false,
     .readahead = true,
     .ears_poweroff = true,
+    .ears_skip = false,
     .charge_led = false, /* off until shown not to hinder charging */
     .text_de = false,
     .rtnl = true,
@@ -189,6 +190,12 @@ int settings_save_ini(const char *path)
                      s->lang_id, s->volume_max, s->volume_max_hdp, s->volume_default, s->volume_min_db, (unsigned)s->idle_timeout_s,
                      speaker_eq_name(s->speaker_eq), s->led_brightness, s->ears_poweroff ? 1 : 0, s->charge_led ? 1 : 0, s->battery_test ? 1 : 0,
                      s->slap_level, s->slap_reverse ? 1 : 0, s->tilt_level, s->mem_log ? 1 : 0, s->update_hour, s->update_battery, s->timezone, s->claim ? 1 : 0, s->decoder_celt ? "celt" : "adf", s->cpu_mhz, s->dl_playing_kib_s, s->readahead ? 1 : 0, s->tc_box_settings ? 1 : 0, s->rtnl ? 1 : 0) > 0;
+    ok = fprintf(f,
+                 "# one ear held 1 s (beep) and let go before 2 s: next (big ear) / previous (small ear) chapter;\n"
+                 "# the volume then changes on letting go, the sleep timer comes at 3 s instead of 2 s: 1 on, 0 off\n"
+                 "ears_skip = %u\n",
+                 s->ears_skip ? 1 : 0) > 0 &&
+         ok;
     ok = fprintf(f,
                  "# freshness check with teddyCloud (new figure versions, box settings): every n minutes while\n"
                  "# nothing plays and after a figure was removed (at most every 15 minutes), 15-720\n"
@@ -588,6 +595,17 @@ void settings_load_ini(void)
             else
             {
                 ESP_LOGW(TAG, "Invalid ears_poweroff '%s' (0 or 1)", val);
+            }
+        }
+        else if (!strcmp(key, "ears_skip"))
+        {
+            if (!strcmp(val, "0") || !strcmp(val, "1"))
+            {
+                settings.ears_skip = val[0] == '1';
+            }
+            else
+            {
+                ESP_LOGW(TAG, "Invalid ears_skip '%s' (0 or 1)", val);
             }
         }
         else if (!strcmp(key, "slap") || !strcmp(key, "tilt") || !strcmp(key, "slap_reverse"))

@@ -401,6 +401,7 @@ Written by the setup page; all keys are optional.
 | `download_playing` | 0 | KiB/s while a figure plays, 0 = unlimited |
 | `readahead` | 1 | 0 only for diagnosis |
 | `ears_poweroff` | 1 | both ears pressed briefly switch the box off |
+| `ears_skip` | 0 | one ear held 1 s (beep) and let go before 2 s: next (big ear) / previous (small ear) chapter, see "Gestures" (setup page: Box tab) |
 | `text_language` | en | language of texts from the box: Home Assistant entity names and values, nightly update result, error messages on the setup page; `en` or `de` (setup page: Box tab) |
 | `rtnl` | 1 | box events to teddyCloud, see below |
 | `mem_log` | 1 | memory lines in the serial log |
@@ -691,7 +692,8 @@ several boxes use the same gestures:
 | slap upside down, either side | start the figure over | Hackiebox CFW (original: one chapter) |
 | upside down, both ears 10 s, let go | restart (beep at 10 s) | original |
 | upside down, both ears 20 s, let go | original firmware (LED blinks blue, beep) | TeddyBox only |
-| small ear alone 2 s | sleep timer 30 min on / off | TeddyBox only |
+| small ear alone 2 s | sleep timer 30 min on / off (3 s with `ears_skip = 1`) | TeddyBox only |
+| `ears_skip = 1` (off by default): big / small ear alone 1 s (beep), let go before 2 s | next / previous chapter | TeddyBox only |
 | big ear while switching on | setup page | TeddyBox only |
 
 The long gestures act when the ears are **let go**, not while held: the
@@ -703,6 +705,18 @@ the long gestures also work upright. The original firmware's "both ears
 ears run outside the main loop (in the I/O task with the accelerometer and
 the battery), so restart and the switch to the original firmware also work
 when the main loop hangs.
+
+**Chapter skip with one ear** (`ears_skip = 1`, setup page: Box tab; off by
+default, the ears then work exactly as in the table above). A short beep at
+1 s says "let go now to skip": let go before 2 s, the big ear goes to the
+next chapter, the small one to the previous. Two things change with it: the
+volume step comes when the ear is let go (before 1 s) instead of on the
+press, so a hold does not change the volume, and the small ear switches the
+sleep timer at 3 s instead of 2 s. Let go at another time: nothing.
+Pressing the other ear too ends the hold, and an ear still held after a
+both-ears gesture never starts one. The ears are read every 100 ms, so
+"before 2 s" means up to about 1.9 s. Timing: `ear_hold_step` in
+`main/ear_gestures.c`, host test `tests/host/test_ear_gestures.c`.
 
 ## LED
 
@@ -731,7 +745,7 @@ for exists (a missing one shows nothing at all).
 
 ## Sleep timer
 
-Hold the **small ear alone for 2 seconds**: the sleep timer starts with 30
+Hold the **small ear alone for 2 seconds** (3 with `ears_skip = 1`): the sleep timer starts with 30
 minutes (long high beep); the volume step of the press is taken back. The
 same again switches it off (long low beep). From Home Assistant the number
 "Sleep timer" sets any time from 5 to 240 minutes (0 = off) and shows the

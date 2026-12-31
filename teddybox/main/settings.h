@@ -80,6 +80,9 @@ typedef struct
     bool slap_reverse;
     /* both ears pressed and let go within 2 s: power off (as Hackiebox CFW) */
     bool ears_poweroff;
+    /* one ear held 1 s and let go before 2 s: next (big) / previous (small)
+       chapter; sleep timer then at 3 s, volume step on letting go */
+    bool ears_skip;
     bool charge_led; /* charging light while switched off (charge_led.c) */
     bool battery_test; /* battery test: start and play when the station loses power */
     /* language of texts from the box (Home Assistant, results, error messages): false English, true German */

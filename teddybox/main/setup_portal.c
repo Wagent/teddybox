@@ -371,6 +371,7 @@ static esp_err_t config_handler(httpd_req_t *req)
     cJSON_AddNumberToObject(j, "slap", s->slap_level);
     cJSON_AddBoolToObject(j, "slap_reverse", s->slap_reverse);
     cJSON_AddBoolToObject(j, "ears_poweroff", s->ears_poweroff);
+    cJSON_AddBoolToObject(j, "ears_skip", s->ears_skip);
     cJSON_AddBoolToObject(j, "charge_led", s->charge_led);
     if (BATTERY_TEST_BUILT)
     {
@@ -824,6 +825,11 @@ static esp_err_t save_handler(httpd_req_t *req)
     if (cJSON_IsBool(ep))
     {
         s->ears_poweroff = cJSON_IsTrue(ep);
+    }
+    cJSON *es = cJSON_GetObjectItemCaseSensitive(o, "ears_skip");
+    if (cJSON_IsBool(es))
+    {
+        s->ears_skip = cJSON_IsTrue(es);
     }
     if (get_int(o, "cpu_mhz", 160, 240, &v) && (v == 160 || v == 240))
     {

@@ -41,7 +41,7 @@ CONFIG = {
     "mqtt_host": "", "mqtt_port": 1883, "mqtt_user": "", "mqtt_pass_set": False,
     "lang_id": 1, "volume_max": 75, "volume_max_hdp": 50, "volume_min_db": -20, "tc_box_settings": True,
     "idle_timeout": 180, "speaker_eq": "tuned", "led_brightness": 2, "slap": 3, "slap_reverse": False,
-    "ears_poweroff": True, "text_lang": "en", "tilt": 3, "update_hour": 3, "update_battery": 30,
+    "ears_poweroff": True, "ears_skip": False, "text_lang": "en", "tilt": 3, "update_hour": 3, "update_battery": 30,
     "freshness_interval": 60, "decoder": "celt", "cpu_mhz": 160, "download_playing": 64, "readahead": True,
     "rtnl": True, "fw_version": VERSION, "fw_slot": "ota_1", "boxine_fallback": False, "boxine_ca_custom": False,
     "user_agent_original": False, "ap_ssid": "TeddyBox-3A7F", "net_mode": "lan", "update_repo": "Sandbox-Vibes/teddybox",

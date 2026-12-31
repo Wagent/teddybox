@@ -840,6 +840,8 @@ void app_main(void)
     int64_t small_ear_since = 0;
     uint32_t small_ear_volume = 0;
     bool small_ear_used = false;
+    /* ears_skip: one ear held alone, chapter skip and sleep timer */
+    ear_hold_t ear_hold = {0};
     /* volume applied while the sleep timer fades, -1 = none */
     int sleep_fade_volume = -1;
     uint32_t sleep_fade_base = 0;
@@ -871,9 +873,17 @@ void app_main(void)
         bool ear_big = audio_board_ear_big();
         bool ear_small = audio_board_ear_small();
 
+        /* ears_skip (off by default): the volume step comes when a single ear
+           is let go before 1 s, not on the press */
+        const bool ears_skip = settings_get()->ears_skip;
+        eh_action_t hold = ears_skip ? ear_hold_step(&ear_hold, cur_time, ear_big, ear_small) : EH_NONE;
+
         if (ear_big && !ear_big_prev)
         {
             rtnl_event(RTNL3_EAR_BIG);
+        }
+        if (ears_skip ? hold == EH_TAP_BIG : (ear_big && !ear_big_prev))
+        {
             dac3100_set_mute(false);
             int vol_up = dac3100_volume_step(rtc_storage.volume, 1);
             if (vol_up >= 0 && vol_up <= ctrl_volume_max())
@@ -898,6 +908,9 @@ void app_main(void)
             small_ear_volume = rtc_storage.volume;
             small_ear_used = false;
             rtnl_event(RTNL3_EAR_SMALL);
+        }
+        if (ears_skip ? hold == EH_TAP_SMALL : (ear_small && !ear_small_prev))
+        {
             dac3100_set_mute(false);
             int vol_down = dac3100_volume_step(rtc_storage.volume, -1);
             if (vol_down >= 0)
@@ -918,7 +931,7 @@ void app_main(void)
 
         /* hold the small ear alone for 2 s: sleep timer on (30 min) or off;
            the volume step of the press is taken back */
-        if (ear_small && !ear_big && !small_ear_used && small_ear_since &&
+        if (!ears_skip && ear_small && !ear_big && !small_ear_used && small_ear_since &&
             cur_time - small_ear_since >= SLEEP_TIMER_HOLD_US)
         {
             small_ear_used = true;
@@ -929,6 +942,25 @@ void app_main(void)
         if (!ear_small || ear_big)
         {
             small_ear_since = 0;
+        }
+
+        /* ears_skip: 1 s beep, let go before 2 s for the next (big) or
+           previous (small) chapter; small ear held 3 s: sleep timer */
+        if (hold == EH_ARMED)
+        {
+            dac3100_set_mute(false);
+            dac3100_beep(1, 0x140);
+            remute_time = cur_time + 1000000;
+        }
+        else if (hold == EH_NEXT || hold == EH_PREV)
+        {
+            ESP_LOGI(TAG, "%s ear held: %s chapter", hold == EH_NEXT ? "Big" : "Small",
+                     hold == EH_NEXT ? "next" : "previous");
+            pb_seek_chapter(hold == EH_NEXT ? 1 : -1);
+        }
+        else if (hold == EH_SLEEP)
+        {
+            ctrl_request_sleep_timer(sleep_timer_active(&sleep_timer) ? 0 : SLEEP_TIMER_GESTURE_MIN);
         }
 
         int sleep_req = ctrl_take(&ctrl_sleep_request);
