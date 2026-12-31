@@ -509,19 +509,30 @@ bool cloud_is_ready(void)
 /* certificate loading                                  */
 /********************************************************/
 
+#define CERT_OPEN_TRIES 3
+#define CERT_OPEN_RETRY_MS 200
+
 esp_err_t cloud_load_cert(const char *path, uint8_t **ptr, size_t *length)
 {
+    /* a file that cannot be opened once (card or flash busy, no memory for
+       a moment) is tried again: a missing box certificate stops every
+       connection until the next start */
     struct stat st;
-    if (stat(path, &st) != 0)
+    FILE *ca = NULL;
+    for (int i = 0; i < CERT_OPEN_TRIES && !ca; i++)
     {
-        ESP_LOGE(TAG, "Certificate %s not found", path);
-        return ESP_FAIL;
+        if (i)
+        {
+            vTaskDelay(pdMS_TO_TICKS(CERT_OPEN_RETRY_MS));
+        }
+        if (stat(path, &st) == 0)
+        {
+            ca = fopen(path, "rb");
+        }
     }
-
-    FILE *ca = fopen(path, "rb");
     if (!ca)
     {
-        ESP_LOGE(TAG, "Certificate %s not found", path);
+        ESP_LOGE(TAG, "Certificate %s not found (%d attempts)", path, CERT_OPEN_TRIES);
         return ESP_FAIL;
     }
 

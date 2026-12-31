@@ -919,6 +919,22 @@ often right after a long download.
   only in real time, so this was finite content played to its end
   (`Stream played to the end …: not requested again`).
 
+### Start-up with a slow card or flash
+
+A card powered up again after deep sleep can need longer, and a file or a
+partition can fail to open once although it is intact. The box therefore
+tries again before it treats something as missing:
+
+- SD card: waits up to 3 s for the mount, a card that is ready does not wait.
+- Assets partition (box certificate): up to 5 attempts, 300 ms apart.
+- `teddybox.ini`: checked up to 5 times, 300 ms apart, before the start
+  counts as the first one and opens the setup page. A real first start (or
+  one without a card) takes about 1.2 s longer for it.
+- Certificates: up to 3 attempts, 200 ms apart.
+
+A retry for the partition or `teddybox.ini` is logged with its reason, e.g.
+`No /sdcard/teddybox.ini (SD card mounted), checking again (2 of 5)`.
+
 ### Full SD card
 
 TeddyBox never deletes a figure to make room, and a download does not check

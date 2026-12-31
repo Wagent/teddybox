@@ -27,6 +27,7 @@
 
 #include "esp_peripherals.h"
 #include "periph_sdcard.h"
+#include <sys/stat.h>
 #include "board.h"
 #include "playback.h"
 #include "taf_verify.h"
@@ -61,6 +62,11 @@
 
 #include "config.h"
 
+
+/* start-up: mounting the assets partition and finding teddybox.ini are
+   tried this often before the box treats them as missing */
+#define STARTUP_RETRIES 5
+#define STARTUP_RETRY_MS 300
 
 static const char *TAG = "[TB]";
 static wl_handle_t s_test_wl_handle;
@@ -702,13 +708,38 @@ void app_main(void)
     esp_vfs_fat_mount_config_t mount_config = {
         .format_if_mount_failed = false,
         .max_files = 3};
-    if (esp_vfs_fat_spiflash_mount_rw_wl("/spiflash", NULL, &mount_config, &s_test_wl_handle) != ESP_OK)
+    /* the assets partition holds the box certificate: one failed mount must
+       not leave the box without it until the next start (21 Dec: "client.der
+       missing" while the files were intact in the flash) */
+    esp_err_t assets_err = ESP_FAIL;
+    for (int i = 0; i < STARTUP_RETRIES && assets_err != ESP_OK; i++)
     {
-        ESP_LOGE(TAG, "Failed to mount assets partition");
+        if (i)
+        {
+            ESP_LOGW(TAG, "Mounting the assets partition failed (%s), attempt %d of %d", esp_err_to_name(assets_err), i + 1,
+                     STARTUP_RETRIES);
+            vTaskDelay(pdMS_TO_TICKS(STARTUP_RETRY_MS));
+        }
+        assets_err = esp_vfs_fat_spiflash_mount_rw_wl("/spiflash", NULL, &mount_config, &s_test_wl_handle);
+    }
+    if (assets_err != ESP_OK)
+    {
+        ESP_LOGE(TAG, "Failed to mount assets partition (%s)", esp_err_to_name(assets_err));
     }
 
-    /* first boot: no settings file yet */
-    bool setup_mode = setup_requested || !settings_ini_exists();
+    /* first boot: no settings file yet. Asked a few times: a file that cannot
+       be read once (card still waking up) is no new box; a real first start
+       only waits STARTUP_RETRIES x STARTUP_RETRY_MS once */
+    bool ini_found = settings_ini_exists();
+    for (int i = 1; i < STARTUP_RETRIES && !ini_found && !setup_requested; i++)
+    {
+        struct stat sd_st;
+        ESP_LOGW(TAG, "No %s (SD card %s), checking again (%d of %d)", SETTINGS_INI_PATH,
+                 stat("/sdcard", &sd_st) == 0 ? "mounted" : "not mounted", i + 1, STARTUP_RETRIES);
+        vTaskDelay(pdMS_TO_TICKS(STARTUP_RETRY_MS));
+        ini_found = settings_ini_exists();
+    }
+    bool setup_mode = setup_requested || !ini_found;
     settings_load_ini();
     sdlog_start();
     /* 28 Nov: LED brightness, EQ and lowest step were set before the SD

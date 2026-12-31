@@ -367,7 +367,11 @@ esp_err_t audio_board_sdcard_init(esp_periph_set_handle_t set, periph_sdcard_mod
         .mode = mode};
     sdcard_handle = periph_sdcard_init(&sdcard_cfg);
     esp_err_t ret = esp_periph_start(set, sdcard_handle);
-    int retry_time = 5;
+    /* up to 3 s: a card powered again after deep sleep can need more than
+       the 0.5 s waited before; a card that is ready returns at once. With
+       0.5 s the box once found no teddybox.ini and started the setup with
+       default settings (21 Dec, woken on the charger) */
+    int retry_time = 30;
     bool mount_flag = false;
     while (retry_time--)
     {
