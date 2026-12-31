@@ -291,9 +291,9 @@ static esp_err_t list_handler(httpd_req_t *req)
 /* all variants of a tonie file; keep_own (upload): not .own and .upl */
 static void remove_all(const char *file, bool keep_own)
 {
-    static const char *suffix[] = {"", ".tmp", ".old", ".bad", ".upl", ".own"};
+    static const char *suffix[] = {"", ".tmp", ".old", ".bad", ".upl", ".own", ".pos"};
     char p[72];
-    for (int i = 0; i < 6; i++)
+    for (int i = 0; i < 7; i++)
     {
         /* upload: keep the marker and the new file itself */
         if (keep_own && (!strcmp(suffix[i], ".own") || !strcmp(suffix[i], ".upl")))

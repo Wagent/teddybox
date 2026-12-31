@@ -47,6 +47,7 @@ static settings_t settings = {
     .freshness_min = 60,
     .claim = false,
     .readahead = true,
+    .resume_all = false,
     .ears_poweroff = true,
     .charge_led = false, /* off until shown not to hinder charging */
     .text_de = false,
@@ -200,6 +201,12 @@ int settings_save_ini(const char *path)
                  "# on the setup page): en (default) or de\n"
                  "text_language = %s\n",
                  s->text_de ? "de" : "en") > 0 &&
+         ok;
+    ok = fprintf(f,
+                 "# remember the position of every figure (<file>.pos next to it on the SD card): 1 on, 0 off (only\n"
+                 "# the last figure's, as long as the box keeps it in memory)\n"
+                 "resume_all = %u\n",
+                 s->resume_all ? 1 : 0) > 0 &&
          ok;
     ok = fprintf(f,
                  "\n# remote control through teddyCloud's web interface (TeddyBox plugin), needs tc_web_port:\n"
@@ -474,6 +481,17 @@ void settings_load_ini(void)
             else
             {
                 ESP_LOGW(TAG, "Invalid readahead '%s' (0 or 1)", val);
+            }
+        }
+        else if (!strcmp(key, "resume_all"))
+        {
+            if (!strcmp(val, "0") || !strcmp(val, "1"))
+            {
+                settings.resume_all = val[0] == '1';
+            }
+            else
+            {
+                ESP_LOGW(TAG, "Invalid resume_all '%s' (0 or 1)", val);
             }
         }
         else if (!strcmp(key, "claim"))

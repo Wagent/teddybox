@@ -19,6 +19,8 @@ int main(void)
     CHECK(s->decoder_celt && s->cpu_mhz == 160 && !s->claim && s->dl_playing_kib_s == 0 && s->readahead && s->volume_max_hdp == 100 && s->tc_box_settings && s->ears_poweroff && !s->charge_led && !s->text_de);
     strcpy(s->cloud_host, "192.168.178.20");
     s->cloud_port = 8443;
+    CHECK(!s->resume_all); /* new behaviour: off by default */
+    s->resume_all = true;
     s->freshness_min = 30;
     s->cloud_enabled = true;   /* the setup page sets this together with the host */
     strcpy(s->ca_path, "/sdcard/teddybox/ca.der");
@@ -58,7 +60,7 @@ int main(void)
     CHECK(!strcmp(s->mqtt_pass, "p#ss=wo;rd"));
     CHECK(s->lang_id == 3 && s->volume_max == 70 && s->idle_timeout_s == 300);
     CHECK(s->volume_max_hdp == 40 && !s->tc_box_settings);
-    CHECK(s->boxine_fallback && s->user_agent_original);
+    CHECK(s->boxine_fallback && s->user_agent_original && s->resume_all);
     CHECK(s->text_de);
     CHECK(s->speaker_eq == SPEAKER_EQ_LOWCUT);
     CHECK(s->led_brightness == 1);
@@ -211,6 +213,18 @@ int main(void)
     settings_load_ini();
 
     remove(SETTINGS_INI_PATH);
+    /* resume_all: 0 or 1, anything else keeps the value */
+    f = fopen(SETTINGS_INI_PATH, "w"); fputs("resume_all = 1\n", f); fclose(f);
+    settings_load_ini();
+    CHECK(s->resume_all);
+    f = fopen(SETTINGS_INI_PATH, "w"); fputs("resume_all = maybe\n", f); fclose(f);
+    settings_load_ini();
+    CHECK(s->resume_all);
+    f = fopen(SETTINGS_INI_PATH, "w"); fputs("resume_all = 0\n", f); fclose(f);
+    settings_load_ini();
+    CHECK(!s->resume_all);
+    remove(SETTINGS_INI_PATH);
+
     printf(fails ? "settings: %d FAILED\n" : "settings: all tests ok\n", fails);
     return fails;
 }

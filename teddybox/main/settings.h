@@ -99,6 +99,9 @@ typedef struct
     bool claim;
     /* read-ahead task for tonie playback (diagnosis: readahead = 0) */
     bool readahead;
+    /* keep the position of every figure in <file>.pos on the SD card (off:
+       only the last figure's, in RTC memory) */
+    bool resume_all;
     /* box events to teddyCloud (RTNL, like the original firmware) */
     bool rtnl;
     /* remote control through teddyCloud's web interface (tc_remote.c):

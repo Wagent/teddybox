@@ -400,6 +400,7 @@ Written by the setup page; all keys are optional.
 | `cpu_mhz` | 160 | 160 or 240 |
 | `download_playing` | 0 | KiB/s while a figure plays, 0 = unlimited |
 | `readahead` | 1 | 0 only for diagnosis |
+| `resume_all` | 0 | remember the position of every figure in a `.pos` file on the SD card, see "Resume position" (setup page: Box tab); 0: only the last figure's |
 | `ears_poweroff` | 1 | both ears pressed briefly switch the box off |
 | `text_language` | en | language of texts from the box: Home Assistant entity names and values, nightly update result, error messages on the setup page; `en` or `de` (setup page: Box tab) |
 | `rtnl` | 1 | box events to teddyCloud, see below |
@@ -864,6 +865,25 @@ and a ring buffer.
   unfinished `.tmp` of the same content keeps the position; any other
   download starts from the beginning instead of waiting for blocks far into
   the file.
+- **Every figure** (`resume_all = 1`, setup page: Box tab; off by default):
+  the position is kept per figure in `<file>.pos` next to the content on the
+  SD card (`/sdcard/CONTENT/0A1B2C3D/500304E0.pos`), also through power off.
+  - 8 bytes, little endian: audio ID and the exact place in the Ogg stream
+    (TAF block, 0 = beginning); the UID is the file name
+    (`main/pos_store.c`, host test `tests/host/test_pos_store.c`). A file of
+    another size is ignored, one with another audio ID (new content,
+    damaged) starts from the beginning.
+  - Written only when the figure is taken off, another one is placed, or the
+    box switches off / goes to deep sleep, after the playback stopped and
+    before the next one starts: a card that stalls for about 1 s can delay
+    the next start, but never interrupts the sound. Log: `Position of <uid>
+    saved: block <n> (audio ID <id>), <t> ms`.
+  - The last figure still continues from RTC memory; its `.pos` file is only
+    checked to exist. No `.pos` file: it starts from the beginning. So
+    deleting the file starts a figure over, and right after switching
+    `resume_all` on the last figure starts from the beginning once.
+  - Deleting a figure on the setup page deletes its `.pos` too. Streams keep
+    no position.
 
 ### SD card hangs and read-ahead
 

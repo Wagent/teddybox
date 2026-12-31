@@ -5,7 +5,7 @@ set(srcs
     "tls_mfl.c" "ogg_pos.c" "nfc.c" "ota.c" "playback.c" "pipeline_reset.c" "pb_pipe_adf.c" "pb_pipe_own.c" "audio_pipe.c" "wifi.c" "accel.c"
     "settings.c" "sfx.c" "battery.c" "battery_pct.c" "bootsel.c" "freshness.c" "tonie_names.c"
     "tonie_names_tc.c" "tonies_portal.c" "tonie_seen.c" "crashlog.c" "sdlog.c"
-    "ear_gestures.c" "sleep_timer.c" "tc_box_settings.c" "rtnl.c"
+    "ear_gestures.c" "pos_store.c" "sleep_timer.c" "tc_box_settings.c" "rtnl.c"
     "rtnl_encode.c" "proto/proto/toniebox.pb.freshness-check.fc-request.pb-c.c"
     "proto/proto/toniebox.pb.freshness-check.fc-response.pb-c.c" "mqtt_ha.c"
     "mqtt_ha_payload.c" "box_state.c" "tc_remote.c" "setup_portal.c" "backup.c" "backup_zip.c" "maint.c"

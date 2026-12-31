@@ -303,6 +303,14 @@ pre{margin:0;padding:12px 14px;border-radius:12px;background:var(--pre);color:va
 </section>
 
 <section>
+<h2 class="rd">Wiedergabe</h2>
+<div class="checks">
+<label class="opt"><input class="chk" id="resall" type="checkbox">
+<span><b>Position jeder Figur merken</b><span class="hint">Jede Figur spielt dort weiter, wo sie abgenommen wurde, auch nach dem Ausschalten (kleine .pos-Datei auf der SD-Karte). Aus: nur die zuletzt gespielte.</span></span></label>
+</div>
+</section>
+
+<section>
 <h2 class="rd">Licht und Gesten</h2>
 <div class="f"><span class="lb" id="led-l">LED-Helligkeit</span>
 <div class="segs" role="radiogroup" aria-labelledby="led-l" data-for="led" style="grid-template-columns:repeat(4,minmax(0,1fr))">
@@ -504,6 +512,8 @@ const EN={
 'Standard (lernt aus der ersten Entladung von voll bis zur Abschaltung)':'default (learns from the first discharge from full down to the shutdown)',
 'Ladeanzeige im ausgeschalteten Zustand':'Charging light while switched off',
 'Auf der Ladestation leuchtet die LED gedimmt orange, nach der gelernten Ladezeit gedimmt grün. Eine Schätzung: auf der Station lässt sich der Akku nicht messen. Noch im Test: die Box bleibt dabei wach, ob sie dann genauso voll lädt, ist nicht geklärt.':'On the charging station the LED lights dimmed orange, after the learned charging time dimmed green. An estimate: the battery cannot be measured on the station. Still being tested: the box stays awake for it, whether it charges as fully is not clear yet.',
+'Wiedergabe':'Playback','Position jeder Figur merken':'Remember the position of every figure',
+'Jede Figur spielt dort weiter, wo sie abgenommen wurde, auch nach dem Ausschalten (kleine .pos-Datei auf der SD-Karte). Aus: nur die zuletzt gespielte.':'Every figure continues where it was taken off, also after switching off (small .pos file on the SD card). Off: only the last one played.',
 'Fernsteuerung über das TeddyBox-Plugin':'Remote control through the TeddyBox plugin',
 'Status, Befehle und Absturzprotokoll über die Bibliothek von teddyCloud (braucht den Web-Port).':'Status, commands and crash log through teddyCloud\'s library (needs the web port).',
 'Aufgelegte Figuren an teddyCloud melden':'Report placed figures to teddyCloud',
@@ -741,6 +751,7 @@ async function load(){
     $('fwinfo').textContent='TeddyBox '+(cfg.fw_version||'?')+' · '+(cfg.fw_slot||'?');
     $('earsoff').checked=cfg.ears_poweroff!==false;$('chgled').checked=!!cfg.charge_led;$('battest').checked=!!cfg.battery_test;$('battest').closest('label').hidden=cfg.battery_test===undefined;
     certs();renderHw();
+    $('resall').checked=!!cfg.resume_all;
     $('boxfb').checked=!!cfg.boxine_fallback;$('uaorig').checked=!!cfg.user_agent_original;
     if(cfg.box_id){$('bkcname').textContent='toniebox-'+cfg.box_id+'-certs.zip';$('bksize').textContent='toniebox-'+cfg.box_id+'-flash.bin';}
     chips();
@@ -962,7 +973,7 @@ $('save').onclick=async()=>{
     lang_id:+$('lang').value,volume_max:+$('vmax').value||100,volume_max_hdp:+$('vmaxh').value||100,volume_min_db:+$('vmin').value,tc_box_settings:$('tcset').checked,idle_timeout:+$('idle').value||60,
     speaker_eq:$('speq').value||'full',led_brightness:+$('led').value,slap:+$('slap').value,slap_reverse:$('slaprev').checked,tilt:+$('tilt').value,
     update_hour:+$('uphour').value,update_battery:+$('upbat').value,cpu_mhz:+$('cpumhz').value,download_playing:+$('dlplay').value,
-    readahead:$('readahead').value==='1',rtnl:$('rtnl').checked,volume_default:+$('vdef').value,tc_remote:$('tcremote').checked,claim:$('claim').checked,
+    readahead:$('readahead').value==='1',resume_all:$('resall').checked,rtnl:$('rtnl').checked,volume_default:+$('vdef').value,tc_remote:$('tcremote').checked,claim:$('claim').checked,
     mem_log:$('memlog').checked,mqtt_topic:$('mtopic').value.trim(),ha_discovery_prefix:$('haprefix').value.trim()||'homeassistant',timezone:$('tz').value,boxine_fallback:$('boxfb').checked,user_agent_original:$('uaorig').checked,
     freshness_interval:+$('fcint').value||60,ears_poweroff:$('earsoff').checked,charge_led:$('chgled').checked,battery_test:$('battest').checked,text_lang:$('tlang').value};
   setStatus($('status'),T('Speichere …'));

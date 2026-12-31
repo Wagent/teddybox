@@ -133,6 +133,9 @@ bool pb_is_busy(void);
    pipeline in the heap (#148) */
 #define PB_SETTLE_MS 8000
 bool pb_settling(void);
+/* resume_all: the position of the figure that played is not yet written to
+   its .pos file; pb_stop() writes it (power off waits for it) */
+bool pb_pos_pending(void);
 char *pb_build_filename(uint64_t id);
 /* PB_ERR_GOOD_FILE if the TAF file is complete */
 esp_err_t pb_check_file(const char *filename);

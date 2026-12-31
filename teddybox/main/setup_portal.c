@@ -376,6 +376,7 @@ static esp_err_t config_handler(httpd_req_t *req)
     {
         cJSON_AddBoolToObject(j, "battery_test", s->battery_test);
     }
+    cJSON_AddBoolToObject(j, "resume_all", s->resume_all);
     cJSON_AddStringToObject(j, "text_lang", s->text_de ? "de" : "en");
     cJSON_AddNumberToObject(j, "tilt", s->tilt_level);
     cJSON_AddNumberToObject(j, "update_hour", s->update_hour);
@@ -814,6 +815,11 @@ static esp_err_t save_handler(httpd_req_t *req)
     if (cJSON_IsBool(bt))
     {
         s->battery_test = BATTERY_TEST_BUILT && cJSON_IsTrue(bt);
+    }
+    cJSON *ra = cJSON_GetObjectItemCaseSensitive(o, "resume_all");
+    if (cJSON_IsBool(ra))
+    {
+        s->resume_all = cJSON_IsTrue(ra);
     }
     cJSON *cl = cJSON_GetObjectItemCaseSensitive(o, "charge_led");
     if (cJSON_IsBool(cl))

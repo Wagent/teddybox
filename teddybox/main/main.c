@@ -518,13 +518,15 @@ static void apply_board_settings(void)
    writing (log 6, 17 Dec: check started right before the restart). */
 static void storage_stop(void)
 {
-    if (pb_is_busy())
+    /* resume_all: also with nothing playing, the stop writes the position of
+       the last figure to its .pos file, e.g. one that played to the end */
+    if (pb_is_busy() || pb_pos_pending())
     {
         pb_stop();
         /* until the stop is done, not only until playback ended: a finished
            download is renamed from .tmp to the tonie file during the stop
            (log 15 Dec: power off right after "Check file '...tmp'") */
-        for (int t = 0; t < 30 && pb_is_busy(); t++)
+        for (int t = 0; t < 30 && (pb_is_busy() || pb_pos_pending()); t++)
         {
             vTaskDelay(pdMS_TO_TICKS(100));
         }

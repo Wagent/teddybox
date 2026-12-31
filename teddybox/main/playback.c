@@ -39,6 +39,7 @@
 #include "sd_retry.h"
 #include "maint.h"
 #include "memdiag.h"
+#include "pos_store.h"
 
 static QueueHandle_t playback_queue;
 static bool pb_default_content = false;
@@ -1500,6 +1501,129 @@ void pb_set_last(uint64_t nfc_uid, uint32_t play_position, uint32_t audio_id)
     PB_LAST_SET(pb_last_nfc_uid = nfc_uid; pb_last_play_position = play_position; pb_last_audio_id = audio_id);
 }
 
+/* resume_all (pos_store.h): position of every figure in <figure file>.pos.
+   Read when a figure is placed, written when it is taken off, another one is
+   placed and at power off, always in the playback task while nothing plays:
+   some SD cards stall for about 1 s on a write, which must not reach the
+   playback. Never written while a figure plays. */
+static volatile uint64_t pb_pos_uid; /* figure whose position is still to be written, 0: none */
+
+bool pb_pos_pending(void)
+{
+    return pb_pos_uid != 0;
+}
+
+static bool pb_pos_path(uint64_t uid, char *out, size_t n)
+{
+    char *file = pb_build_filename(uid);
+    if (!file)
+    {
+        return false;
+    }
+    snprintf(out, n, "%s" POS_SUFFIX, file);
+    free(file);
+    return true;
+}
+
+static void pb_pos_flush(void)
+{
+    uint64_t uid = pb_pos_uid;
+    if (!uid)
+    {
+        return;
+    }
+    uint64_t last_uid;
+    uint32_t block, aid;
+    pb_get_last(&last_uid, &block, &aid);
+    char path[64];
+    if (last_uid == uid && settings_get()->resume_all && pb_pos_path(uid, path, sizeof(path)))
+    {
+        uint8_t buf[POS_FILE_SIZE];
+        pos_rec_t r = {.audio_id = aid, .block = block};
+        pos_encode(buf, &r);
+        int64_t t0 = esp_timer_get_time();
+        /* in place when it is there with the right size: one sector, the
+           directory entry stays */
+        struct stat st;
+        FILE *f = stat(path, &st) == 0 && st.st_size == POS_FILE_SIZE ? fopen(path, "r+b") : NULL;
+        if (!f)
+        {
+            f = fopen(path, "wb");
+        }
+        bool ok = f && fwrite(buf, 1, POS_FILE_SIZE, f) == POS_FILE_SIZE;
+        if (f)
+        {
+            ok = fflush(f) == 0 && ok;
+            fsync(fileno(f));
+            ok = fclose(f) == 0 && ok;
+        }
+        int ms = (int)((esp_timer_get_time() - t0) / 1000);
+        if (ok)
+        {
+            ESP_LOGI(TAG, "Position of %16llX saved: block %" PRIu32 " (audio ID %08" PRIX32 "), %d ms", uid, block, aid, ms);
+        }
+        else
+        {
+            ESP_LOGW(TAG, "Could not save the position to %s (%d ms)", path, ms);
+        }
+    }
+    pb_pos_uid = 0;
+}
+
+/* before a figure starts: its own position from the .pos file (another figure
+   than the last one), or from the start if the last one's .pos was deleted */
+static void pb_pos_load(uint64_t uid)
+{
+    if (!uid || !settings_get()->resume_all)
+    {
+        return;
+    }
+    uint64_t last_uid;
+    uint32_t last_pos, last_aid;
+    pb_get_last(&last_uid, &last_pos, &last_aid);
+    char path[64];
+    if (!pb_pos_path(uid, path, sizeof(path)))
+    {
+        return;
+    }
+    pos_file_t state = POS_FILE_MISSING;
+    pos_rec_t rec = {0};
+    if (uid == last_uid)
+    {
+        /* RTC memory has it (fast path): only check the file is still there */
+        struct stat st;
+        state = stat(path, &st) == 0 ? POS_FILE_OK : POS_FILE_MISSING;
+    }
+    else
+    {
+        FILE *f = fopen(path, "rb");
+        if (f)
+        {
+            uint8_t buf[POS_FILE_SIZE + 1]; /* one more: a longer file is no position file */
+            size_t n = fread(buf, 1, sizeof(buf), f);
+            state = pos_decode(buf, n, &rec) ? POS_FILE_OK : POS_FILE_BAD;
+            fclose(f);
+            if (state == POS_FILE_BAD)
+            {
+                ESP_LOGW(TAG, "%s is not 8 bytes, ignored", path);
+            }
+        }
+    }
+    uint32_t block, aid;
+    if (pos_pick(uid, last_uid, last_aid, state, &rec, &block, &aid))
+    {
+        if (uid == last_uid)
+        {
+            ESP_LOGI(TAG, "UID %16llX: no %s any more, play from start", uid, POS_SUFFIX);
+        }
+        else
+        {
+            ESP_LOGI(TAG, "UID %16llX: saved position block %" PRIu32 " (audio ID %08" PRIX32 ")", uid, block, aid);
+        }
+        PB_LAST_SET(pb_last_nfc_uid = uid; pb_last_play_position = block; pb_last_audio_id = aid);
+    }
+}
+
 /********************************************************/
 /* helpers for main loop, only to be called from there  */
 /********************************************************/
@@ -1690,6 +1814,10 @@ static esp_err_t pb_int_play_file(const char *file, uint64_t nfc_uid)
             PB_LAST_SET(pb_last_play_position = 0; pb_last_nfc_uid = nfc_uid);
         }
         PB_LAST_SET(pb_last_audio_id = audio_id);
+        /* its position goes to its .pos file when it is taken off (a stream
+           starts anew every time: none) */
+        bool stream = current_dl_req && current_dl_req->is_stream;
+        pb_pos_uid = nfc_uid && settings_get()->resume_all && !stream ? nfc_uid : 0;
     }
 
     /* events of a run that ended on its own (jingle just finished) are stale now */
@@ -1776,6 +1904,9 @@ static esp_err_t pb_int_play_default(uint32_t lang, uint32_t id)
 static esp_err_t pb_req_handle_play(pb_req_play_t *req)
 {
     pb_int_stop();
+    /* the previous figure's position first: the last position is one for all */
+    pb_pos_flush();
+    pb_pos_load(req->uid);
 
     char *filename = pb_build_filename(req->uid);
     if (!filename)
@@ -1807,6 +1938,8 @@ static esp_err_t pb_req_handle_play_token(pb_req_play_token_t *req)
     {
         return ESP_OK;
     }
+    pb_pos_flush();
+    pb_pos_load(req->uid);
 
     char *filename = pb_build_filename(req->uid);
     if (!filename)
@@ -1994,6 +2127,8 @@ static esp_err_t pb_req_handle_play_token(pb_req_play_token_t *req)
 static esp_err_t pb_req_handle_stop(pb_req_stop_t *req)
 {
     pb_int_stop();
+    /* figure taken off, power off: nothing plays now, a slow write hurts no one */
+    pb_pos_flush();
     return ESP_OK;
 }
 
